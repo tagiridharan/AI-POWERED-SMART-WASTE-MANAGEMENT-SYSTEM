@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Solar Bin - Live Prototype</title>
+<style>
+  :root{
+    --leaf:#2d6e3f; --leaf-d:#1f5030; --ink:#14291b; --muted:#5b6b5f;
+    --paper:#f4f6ee; --card:#ffffff; --line:#d9e0d2;
+    --sun:#e8741f; --alert:#c8321e; --belt:#33433a; --sky:#2a6fb0;
+    --scene:#eaf0e2; --scene-night:#1a2a3a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+       font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+         padding:14px 20px;background:var(--leaf);color:#fff}
+  header h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+  header p{margin:0;font-size:13px;opacity:.85}
+  .hbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chip{padding:4px 10px;border-radius:99px;font-weight:700;font-size:13px;background:#fff;color:var(--leaf-d)}
+  .chip.bad{background:var(--alert);color:#fff}
+  button,select{font:inherit}
+  button{cursor:pointer;border:0;border-radius:8px;padding:8px 14px;font-weight:700;background:var(--leaf);color:#fff}
+  button:hover{background:var(--leaf-d)}
+  button.ghost{background:#fff;color:var(--leaf-d);border:1px solid var(--line)}
+  button.ghost:hover{background:#eef3e8}
+  header button.ghost{border-color:transparent}
+  #estop{background:var(--alert);box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+  #estop:hover{background:#a52716}
+  :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+  main{max-width:1180px;margin:0 auto;padding:16px 16px 40px}
+  #banner{display:none;margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--alert);color:#fff;font-weight:700}
+  #banner.on{display:block}
+  #banner .beacon{display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;margin-right:8px;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.2}}
+
+  .scroll{overflow-x:auto;border-radius:12px;border:1px solid var(--line)}
+  .scene{position:relative;height:392px;min-width:920px;background:var(--scene);transition:background .6s}
+  .scene.night{background:var(--scene-night)}
+  .scene .tag{position:absolute;left:14px;top:10px;font-size:12px;color:var(--muted)}
+  .scene.night .tag{color:#9fb4c8}
+  .hopper{position:absolute;left:0;top:112px;width:44px;height:58px;background:var(--belt);border-radius:0 8px 8px 0}
+  .hopper span{position:absolute;top:-18px;left:2px;font-size:11px;color:var(--muted);white-space:nowrap}
+  .scene.night .hopper span{color:#9fb4c8}
+  .gantry{position:absolute;left:5%;width:34%;top:34px;height:64px;border:2px solid var(--leaf);border-radius:10px;
+          background:rgba(255,255,255,.55)}
+  .scene.night .gantry{background:rgba(255,255,255,.08);border-color:#5da56e}
+  .sensor{position:absolute;top:6px;transform:translateX(-50%);text-align:center;font-size:11px;line-height:1.2;color:var(--ink)}
+  .scene.night .sensor{color:#dbe7f2}
+  .sensor i{display:block;margin:0 auto 4px;width:14px;height:14px;border-radius:50%;background:#b9c7b4;transition:background .15s}
+  .sensor.hit i{background:var(--sun);box-shadow:0 0 10px var(--sun)}
+  .belt{position:absolute;left:0;right:0;top:170px;height:14px;background:var(--belt);
+        background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0 6px,transparent 6px 22px);
+        background-size:22px 100%;animation:belt 1s linear infinite}
+  .belt.stopped{animation-play-state:paused}
+  @keyframes belt{to{background-position:22px 0}}
+  .item{position:absolute;top:136px;width:34px;height:34px;margin-left:-17px;font-size:26px;line-height:34px;text-align:center;
+        transition:transform .45s cubic-bezier(.5,0,.9,.5),opacity .45s}
+  .item.drop{transform:translateY(70px);opacity:.15}
+  .bin{position:absolute;top:226px;width:8%;height:148px;margin-left:-4%}
+  .bin .tank{position:relative;height:92px;border:2px solid var(--bc);border-top:0;border-radius:0 0 8px 8px;background:rgba(255,255,255,.6);overflow:hidden}
+  .scene.night .bin .tank{background:rgba(255,255,255,.1)}
+  .bin .fillbar{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--bc);opacity:.85;transition:height .4s}
+  .bin .pct{position:absolute;left:0;right:0;top:6px;text-align:center;font-weight:800;font-size:14px;mix-blend-mode:normal;color:var(--ink)}
+  .scene.night .bin .pct{color:#fff}
+  .bin .name{margin-top:6px;text-align:center;font-weight:700;font-size:12px;line-height:1.15;color:var(--ink)}
+  .bin .rfid{text-align:center;font-size:11px;color:var(--muted)}
+  .scene.night .bin .name{color:#fff} .scene.night .bin .rfid{color:#9fb4c8}
+  .bin.full .tank{border-color:var(--alert);box-shadow:0 0 0 3px rgba(200,50,30,.35);animation:blink 1.2s infinite}
+  .leds{position:absolute;right:14px;top:10px;font-size:12px;font-weight:700;color:var(--muted)}
+  .leds.on{color:#ffd37a}
+
+  .grid{display:grid;gap:12px;margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:15px}
+  .row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
+  .row:last-child{border-bottom:0}
+  .row b{font-variant-numeric:tabular-nums}
+  .meter{display:grid;grid-template-columns:78px 1fr 40px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+  .meter .bar{height:8px;border-radius:4px;background:#e4eadd;overflow:hidden}
+  .meter .bar div{height:100%;width:0;background:var(--leaf);transition:width .2s}
+  .meter span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  #decision{margin-top:8px;padding:8px 10px;border-radius:8px;background:#eef3e8;font-weight:600}
+  #decision.rej{background:#fdebe6;color:#7a2216}
+  .controls{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}
+  label{display:block;font-size:13px;color:var(--muted)}
+  label b{color:var(--ink)}
+  input[type=range],select{width:100%}
+  select{padding:7px;border-radius:8px;border:1px solid var(--line);background:#fff}
+  #log{margin:0;padding:0;list-style:none;max-height:220px;overflow:auto;font-size:13px}
+  #log li{padding:3px 0;border-bottom:1px dashed var(--line)}
+  #log .ALERT{color:var(--alert);font-weight:700} #log .WARN{color:#a35a00}
+  svg text{font-size:10px;fill:var(--muted)}
+  @media (prefers-reduced-motion:reduce){.belt{animation:none}.item{transition:none}.bin.full .tank,#banner .beacon{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Smart Solar Bin</h1>
+    <p>Live prototype of the AI-powered waste segregation system - single input, six bins, solar powered</p>
+  </div>
+  <div class="hbtns">
+    <span id="status" class="chip">ONLINE</span>
+    <button id="estop" type="button">Emergency stop</button>
+    <button id="reset" type="button" class="ghost">Reset / manual override</button>
+  </div>
+</header>
+
+<main>
+  <div id="banner" role="alert"><span class="beacon"></span><span id="bannerText"></span></div>
+
+  <div class="scroll"><div class="scene" id="scene">
+    <div class="tag" id="clockTag"></div>
+    <div class="leds" id="leds">LED flood lights: off</div>
+    <div class="hopper"><span>Waste input</span></div>
+    <div class="gantry" id="gantry"></div>
+    <div class="belt" id="belt"></div>
+    <div id="bins"></div>
+  </div></div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Sensor array and AI camera</h2>
+      <div id="scanName" style="font-weight:700;margin-bottom:6px">Waiting for waste...</div>
+      <div class="meter"><span>Metal</span><div class="bar"><div id="m_metal"></div></div><span id="v_metal">-</span></div>
+      <div class="meter"><span>Glass</span><div class="bar"><div id="m_glass"></div></div><span id="v_glass">-</span></div>
+      <div class="meter"><span>Plastic</span><div class="bar"><div id="m_plastic"></div></div><span id="v_plastic">-</span></div>
+      <div class="meter"><span>Paper fibre</span><div class="bar"><div id="m_fibre"></div></div><span id="v_fibre">-</span></div>
+      <div class="meter"><span>Moisture</span><div class="bar"><div id="m_moist"></div></div><span id="v_moist">-</span></div>
+      <div class="row"><span>Sensor verdict</span><b id="r_sensor">-</b></div>
+      <div class="row"><span>Camera verdict</span><b id="r_cam">-</b></div>
+      <div id="decision">-</div>
+    </section>
+
+    <section class="card">
+      <h2>Solar power</h2>
+      <svg id="solarSvg" viewBox="0 0 260 80" width="100%" role="img" aria-label="Solar output over 24 hours"></svg>
+      <div class="row"><span>Solar output</span><b id="p_solar">0 W</b></div>
+      <div class="row"><span>Load</span><b id="p_load">0 W</b></div>
+      <div class="row"><span>Battery (10 kWh)</span><b id="p_batt">100%</b></div>
+      <div class="row"><span>Autonomy at this load</span><b id="p_auto">-</b></div>
+    </section>
+
+    <section class="card">
+      <h2>Performance</h2>
+      <div class="row"><span>Items processed</span><b id="s_total">0</b></div>
+      <div class="row"><span>Placed in bins</span><b id="s_placed">0</b></div>
+      <div class="row"><span>Placement accuracy</span><b id="s_acc">-</b></div>
+      <div class="row"><span>Sent to manual tray</span><b id="s_tray">0</b></div>
+      <div class="row"><span>Avg classification time</span><b id="s_lat">-</b></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Controls</h2>
+    <div class="controls">
+      <label>Drop a specific item<select id="itemSel"></select></label>
+      <button id="dropBtn" type="button">Drop item on belt</button>
+      <label><input type="checkbox" id="auto" checked> Auto-feed waste</label>
+      <label><input type="checkbox" id="bagged"> Wrap next dropped item in a plastic bag</label>
+      <label>Feed rate: <b id="rateV">1 item / 2.5 s</b><input type="range" id="rate" min="0.8" max="6" step="0.1" value="2.5"></label>
+      <label>Time of day: <b id="hourV">09:00</b><input type="range" id="hour" min="0" max="24" step="0.25" value="9"></label>
+      <label><input type="checkbox" id="clockAuto" checked> Clock runs (1 s = 1 min)</label>
+      <label>Cloud cover: <b id="cloudV">clear sky</b><input type="range" id="cloud" min="0.2" max="1" step="0.05" value="1"></label>
+      <button id="emptyAll" type="button" class="ghost">Collection crew: empty all bins</button>
+    </div>
+  </section>
+
+  <section class="card" style="margin-top:12px">
+    <h2>Event log</h2>
+    <ul id="log"></ul>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------
+   Browser port of the Python pipeline in ../smartbin (same rules):
+   sensors -> sensor fusion -> AI camera verification (>= 95 %) ->
+   sort or send to manual tray. The camera is simulated; swap
+   cameraPredict() for a real model to go beyond simulation.
+------------------------------------------------------------------- */
+const $ = (s, root = document) => root.querySelector(s);
+const BINS = [
+  {id:"metal",label:"Metal",c:"#6b7c8a"},
+  {id:"glass",label:"Glass",c:"#2f8f9d"},
+  {id:"organic",label:"Food / bio",c:"#4a8f3c"},
+  {id:"plastic_recyclable",label:"Plastic recyclable",c:"#2a6fb0"},
+  {id:"plastic_non_recyclable",label:"Plastic non-rec.",c:"#c8501e"},
+  {id:"paper",label:"Paper",c:"#b8923a"},
+  {id:"reject",label:"Manual tray",c:"#7a2e2e"},
+];
+const CAP_L = 50, ALERT_AT = 0.9, CONF_MIN = 0.95, NOISE = 0.05, CAM_ACC = 0.975;
+const SENSOR_X = {metal:.10, glass:.16, nir:.22, moist:.28, cam:.34};
+const COL_X = i => 0.43 + i * 0.085;           /* bin column centres */
+const BELT_SPEED = 0.13;                       /* fraction of belt per second */
+
+/* name, bin, weight range g, litres, emoji, signals, sampling weight */
+const CATALOG = [
+  ["aluminium can","metal",[12,20],.35,"🥫",{metal:1},5],
+  ["steel food tin","metal",[60,140],.5,"🥫",{metal:1},3],
+  ["bottle cap","metal",[2,5],.02,"🔘",{metal:1},4],
+  ["foil-lined snack wrapper","plastic_non_recyclable",[2,6],.05,"🍿",{metal:.9,plastic:.9},5],
+  ["glass bottle","glass",[180,400],.6,"🍾",{glass:.95},4],
+  ["glass jar","glass",[150,350],.5,"🫙",{glass:.95},3],
+  ["ceramic cup","reject",[200,350],.4,"🍵",{glass:.8},1],
+  ["banana peel","organic",[40,120],.2,"🍌",{moist:.85},8],
+  ["vegetable scraps","organic",[60,200],.3,"🥬",{moist:.8},8],
+  ["cooked rice","organic",[80,250],.3,"🍚",{moist:.9},4],
+  ["PET bottle","plastic_recyclable",[18,35],.5,"🧴",{plastic:.95,resin:true,moist:.05},8],
+  ["HDPE container","plastic_recyclable",[30,80],.4,"🧴",{plastic:.95,resin:true},4],
+  ["styrofoam tray","plastic_non_recyclable",[3,10],.4,"🍱",{plastic:.9},4],
+  ["plastic straw","plastic_non_recyclable",[.5,1.5],.02,"🥤",{plastic:.9},4],
+  ["multilayer pouch","plastic_non_recyclable",[3,9],.1,"🧃",{plastic:.9},3],
+  ["newspaper","paper",[50,200],.4,"📰",{fibre:.95},6],
+  ["cardboard box","paper",[80,300],.8,"📦",{fibre:.95},5],
+  ["office paper","paper",[5,40],.1,"📄",{fibre:.95},5],
+  ["coated paper cup","reject",[8,15],.2,"☕",{fibre:.8,plastic:.8},2],
+  ["greasy pizza box","paper",[100,200],.7,"🍕",{fibre:.3,moist:.7,greasy:true},2],
+];
+const CONFUSABLE = {
+  metal:["glass"], glass:["plastic_recyclable","metal"], organic:["paper"],
+  plastic_recyclable:["plastic_non_recyclable","glass"],
+  plastic_non_recyclable:["plastic_recyclable","paper"], paper:["organic","plastic_non_recyclable"],
+  reject:["glass","paper"],
+};
+const rand = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const gauss = () => Math.sqrt(-2*Math.log(1-Math.random())) * Math.cos(2*Math.PI*Math.random());
+const clip = v => Math.min(1, Math.max(0, v));
+const n = v => clip(v + gauss()*NOISE);
+const pct = v => Math.round(v*100) + "%";
+const fmtHour = h => { const m = Math.round(h*60) % 1440; return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); };
+const isNight = h => h < 6 || h >= 18;
+
+function makeItem(name, bagged){
+  const c = CATALOG.find(x => x[0] === name);
+  return {name: bagged ? "bagged " + c[0] : c[0], bin:c[1], g:+rand(...c[2]).toFixed(1), litres:c[3], emoji: bagged ? "🛍️" : c[4], p:c[5], bagged};
+}
+function randomItem(){
+  const total = CATALOG.reduce((s,c)=>s+c[6],0); let r = Math.random()*total;
+  for(const c of CATALOG){ r -= c[6]; if(r <= 0) return makeItem(c[0], Math.random() < 0.08); }
+  return makeItem(CATALOG[0][0], false);
+}
+function readSensors(it){
+  const p = it.p;
+  let resin = !!p.resin;
+  if((p.plastic||0) > .5 && Math.random() < NOISE*0.6) resin = !resin;
+  return {metal:n(p.metal||0), glass:n(p.glass||0), plastic:n(p.plastic||0), fibre:n(p.fibre||0), moist:n(p.moist ?? .1), resin};
+}
+function classify(r){
+  if(r.metal > .5) return "metal";
+  if(r.glass > .6) return "glass";
+  if(r.plastic > .6 && r.fibre > .6) return "reject";
+  if(r.plastic > .6) return r.resin ? "plastic_recyclable" : "plastic_non_recyclable";
+  if(r.fibre > .6) return "paper";
+  if(r.moist > .5) return "organic";
+  return "reject";
+}
+function cameraPredict(it){
+  if(it.p.greasy) return {cat: pick(BINS.slice(0,6)).id, conf: rand(.55,.85)};
+  if(Math.random() < CAM_ACC) return {cat: it.bin, conf: rand(.95,.995)};
+  return {cat: pick(CONFUSABLE[it.bin]), conf: rand(.6,.99)};
+}
+function decide(it, sensorCat, cam){
+  if(it.bagged) return {dest:null, reason:"Bagged waste: sent to pre-sort station"};
+  if(cam.conf < CONF_MIN) return {dest:null, reason:`Camera only ${pct(cam.conf)} sure (needs 95%)`};
+  if(sensorCat === cam.cat){
+    return cam.cat === "reject" ? {dest:null, reason:"Mixed or unsortable material"} : {dest:cam.cat, reason:"Sensors and camera agree"};
+  }
+  if(sensorCat === "metal" && cam.cat !== "reject") return {dest:cam.cat, reason:"Metal false-positive overridden by camera"};
+  return {dest:null, reason:"Sensor and camera disagree"};
+}
+
+/* ---------------- state ---------------- */
+const S = {
+  estop:false, online:true, auto:true, spawnEvery:2.5, spawnT:0, hour:9, clockAuto:true, cloud:1,
+  battWh:10000, solarW:0, loadW:60,
+  stats:{total:0, placed:0, correct:0, tray:0, lat:[]},
+  bins:Object.fromEntries(BINS.map(b => [b.id, {litres:0, count:0, alerted:false}])),
+  flights:[],
+};
+const BATT_WH = 10000;
+
+/* ---------------- build UI ---------------- */
+const binsEl = $("#bins");
+BINS.forEach((b,i) => {
+  const d = document.createElement("div");
+  d.className = "bin"; d.id = "bin_" + b.id; d.style.left = (COL_X(i)*100) + "%"; d.style.setProperty("--bc", b.c);
+  d.innerHTML = `<div class="tank"><div class="fillbar"></div><div class="pct">0%</div></div>
+                 <div class="name">${b.label}</div><div class="rfid">${b.id==="reject" ? "spill alarm tray" : "BIN-0"+(i+1)+" · 50 L"}</div>`;
+  binsEl.appendChild(d);
+});
+const gantry = $("#gantry");
+[["metal","Metal"],["glass","Glass"],["nir","NIR"],["moist","Moisture"],["cam","AI camera"]].forEach(([k,l]) => {
+  const s = document.createElement("div"); s.className = "sensor"; s.id = "sn_" + k;
+  s.style.left = ((SENSOR_X[k]-0.05)/0.34*100) + "%";
+  s.innerHTML = `<i></i>${l}`; gantry.appendChild(s);
+});
+const sel = $("#itemSel");
+CATALOG.forEach(c => { const o = document.createElement("option"); o.value = c[0]; o.textContent = c[4] + "  " + c[0]; sel.appendChild(o); });
+
+/* solar curve */
+function solarAt(h){ return isNight(h) ? 0 : 2000 * Math.sin(Math.PI*(h-6)/12) * S.cloud * 0.97; }
+function drawSolar(){
+  let d = "";
+  for(let h = 0; h <= 24; h += .25){ d += (h?"L":"M") + (h/24*240+10).toFixed(1) + " " + (66 - solarAt(h)/2000*56).toFixed(1); }
+  $("#solarSvg").innerHTML =
+    `<path d="${d}" fill="none" stroke="#e8741f" stroke-width="2"/>
+     <line x1="10" y1="66" x2="250" y2="66" stroke="#d9e0d2"/>
+     <line id="nowLine" x1="0" y1="6" x2="0" y2="66" stroke="#2d6e3f" stroke-width="2"/>
+     <text x="10" y="77">0h</text><text x="125" y="77">12h</text><text x="238" y="77">24h</text>`;
+}
+
+/* ---------------- log + alerts ---------------- */
+function log(level, msg){
+  const li = document.createElement("li"); li.className = level;
+  li.textContent = fmtHour(S.hour) + "  " + msg;
+  const ul = $("#log"); ul.prepend(li); while(ul.children.length > 60) ul.lastChild.remove();
+}
+function banner(msg){ $("#bannerText").textContent = msg; $("#banner").classList.add("on"); }
+function updateBanner(){
+  const full = BINS.filter(b => S.bins[b.id]?.alerted).map(b => b.label);
+  if(S.estop) banner("Emergency stop engaged - conveyor and arms halted. Use Reset to resume.");
+  else if(!S.online) banner("Battery depleted - system in safe shutdown.");
+  else if(full.length) banner("Bin full: " + full.join(", ") + " - IoT notification sent, buzzer sounding.");
+  else $("#banner").classList.remove("on");
+}
+
+/* ---------------- spawn + movement ---------------- */
+function spawn(it){
+  const sensor = readSensors(it), sensorCat = classify(sensor), cam = cameraPredict(it);
+  const plan = decide(it, sensorCat, cam);
+  const target = plan.dest === null ? "reject" : plan.dest;
+  const el = document.createElement("div"); el.className = "item"; el.textContent = it.emoji; el.title = it.name;
+  el.style.left = "3%"; $("#scene").appendChild(el);
+  S.flights.push({it, sensor, sensorCat, cam, plan, target, x:.03, el, shown:false, dropT:-1, lat:rand(.9,1.8)});
+}
+function lightSensors(x){
+  for(const k in SENSOR_X) $("#sn_"+k).classList.toggle("hit", S.flights.some(f => Math.abs(f.x - SENSOR_X[k]) < .018));
+}
+function showScan(f){
+  const r = f.sensor;
+  $("#scanName").textContent = f.it.emoji + "  " + f.it.name + "  (" + f.it.g + " g)";
+  [["metal",r.metal],["glass",r.glass],["plastic",r.plastic],["fibre",r.fibre],["moist",r.moist]].forEach(([k,v]) => {
+    $("#m_"+k).style.width = pct(v); $("#v_"+k).textContent = pct(v);
+  });
+  const label = id => BINS.find(b => b.id === id)?.label ?? id;
+  $("#r_sensor").textContent = label(f.sensorCat);
+  $("#r_cam").textContent = label(f.cam.cat) + " (" + pct(f.cam.conf) + ")";
+  const d = $("#decision"); d.textContent = (f.plan.dest ? "Sort to " + label(f.plan.dest) : "Manual tray") + " - " + f.plan.reason;
+  d.classList.toggle("rej", !f.plan.dest);
+}
+function land(f){
+  const st = S.stats, it = f.it, label = id => BINS.find(b => b.id === id).label;
+  st.total++; st.lat.push(f.lat);
+  if(f.plan.dest === null){ st.tray++; log("INFO", `${it.name} -> manual tray (${f.plan.reason})`); return; }
+  const b = S.bins[f.plan.dest];
+  if(b.litres + it.litres > CAP_L){
+    st.tray++; log("WARN", `Overflow: ${it.name} diverted to spillage tray (${label(f.plan.dest)} bin full)`); return;
+  }
+  b.litres += it.litres; b.count++; st.placed++;
+  if(f.plan.dest === it.bin) st.correct++; else log("WARN", `Misplaced: ${it.name} went to ${label(f.plan.dest)}`);
+  if(f.plan.reason.startsWith("Metal false")) log("INFO", `${it.name}: ${f.plan.reason}`);
+  if(b.litres/CAP_L >= ALERT_AT && !b.alerted){
+    b.alerted = true; log("ALERT", `BIN FULL: ${label(f.plan.dest)} at ${pct(b.litres/CAP_L)} - IoT notification sent`);
+  }
+}
+function moveItems(dt){
+  for(const f of S.flights){
+    if(f.dropT >= 0){ f.dropT += dt; continue; }
+    f.x += BELT_SPEED * dt;
+    f.el.style.left = (f.x*100) + "%";
+    if(!f.shown && f.x >= SENSOR_X.cam){ f.shown = true; showScan(f); }
+    const tx = COL_X(BINS.findIndex(b => b.id === f.target));
+    if(f.x >= tx){ f.x = tx; f.el.style.left = (tx*100)+"%"; f.dropT = 0; f.el.classList.add("drop"); }
+  }
+  S.flights = S.flights.filter(f => { if(f.dropT > .45){ f.el.remove(); land(f); return false; } return true; });
+  lightSensors();
+}
+
+/* ---------------- power ---------------- */
+function stepPower(dt, conveyorOn){
+  const dtSim = dt * 60;                                  /* 1 real second = 1 simulated minute */
+  if(S.clockAuto){ S.hour = (S.hour + dtSim/3600) % 24; $("#hour").value = S.hour; }
+  const night = isNight(S.hour);
+  S.solarW = solarAt(S.hour);
+  S.loadW = 60 + (conveyorOn ? 500 : 0) + (night && conveyorOn ? 100 : 0);
+  /* conveyor only runs ~40 % of the time in the real system, so average the draw */
+  const avgLoad = 60 + (conveyorOn ? 0.41*500 : 0) + (night && conveyorOn ? 0.41*100 : 0) + (night ? 6 : 0);
+  const netWh = (S.solarW - avgLoad) * dtSim / 3600;
+  S.battWh = Math.min(BATT_WH, S.battWh + (netWh > 0 ? netWh*0.95 : netWh));
+  if(S.battWh <= 0){ S.battWh = 0; if(S.online){ S.online = false; log("ALERT","Battery depleted - safe shutdown"); } }
+  else if(S.battWh > 0.05*BATT_WH) S.online = true;
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  $("#scene").classList.toggle("night", isNight(S.hour));
+  $("#clockTag").textContent = "Clock " + fmtHour(S.hour) + (isNight(S.hour) ? " (night)" : " (day)");
+  const leds = $("#leds"), lit = isNight(S.hour) && S.flights.length > 0;
+  leds.textContent = "LED flood lights: " + (lit ? "on (motion)" : "off"); leds.classList.toggle("on", lit);
+  $("#belt").classList.toggle("stopped", S.estop || !S.online || S.flights.length === 0);
+  BINS.forEach(b => {
+    const st = S.bins[b.id], el = $("#bin_"+b.id);
+    if(b.id === "reject"){ $(".pct", el).textContent = S.stats.tray; $(".fillbar", el).style.height = Math.min(100, S.stats.tray*3) + "%"; return; }
+    const f = st.litres/CAP_L;
+    $(".fillbar", el).style.height = (f*100) + "%"; $(".pct", el).textContent = pct(f); el.classList.toggle("full", st.alerted);
+  });
+  $("#status").textContent = S.estop ? "E-STOPPED" : S.online ? "ONLINE" : "NO POWER";
+  $("#status").classList.toggle("bad", S.estop || !S.online);
+  $("#nowLine")?.setAttribute("x1", S.hour/24*240+10); $("#nowLine")?.setAttribute("x2", S.hour/24*240+10);
+  $("#p_solar").textContent = Math.round(S.solarW) + " W";
+  $("#p_load").textContent = Math.round(S.loadW) + " W";
+  $("#p_batt").textContent = (S.battWh/BATT_WH*100).toFixed(1) + "% (" + (S.battWh/1000).toFixed(2) + " kWh)";
+  $("#p_auto").textContent = (S.battWh / Math.max(S.loadW, 1)).toFixed(0) + " h";
+  const st = S.stats;
+  $("#s_total").textContent = st.total; $("#s_placed").textContent = st.placed;
+  $("#s_acc").textContent = st.placed ? (100*st.correct/st.placed).toFixed(1) + "%" : "-";
+  $("#s_tray").textContent = st.tray;
+  $("#s_lat").textContent = st.lat.length ? (st.lat.reduce((a,b)=>a+b,0)/st.lat.length).toFixed(2) + " s" : "-";
+  $("#hourV").textContent = fmtHour(S.hour);
+  updateBanner();
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.1, (now-last)/1000); last = now;
+  const running = !S.estop && S.online;
+  if(running){
+    if(S.auto){ S.spawnT += dt; if(S.spawnT >= S.spawnEvery){ S.spawnT = 0; spawn(randomItem()); } }
+    moveItems(dt);
+  }
+  stepPower(dt, running && S.flights.length > 0);
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- controls ---------------- */
+$("#dropBtn").onclick = () => { if(!S.estop && S.online){ spawn(makeItem(sel.value, $("#bagged").checked)); } };
+$("#auto").onchange = e => S.auto = e.target.checked;
+$("#clockAuto").onchange = e => S.clockAuto = e.target.checked;
+$("#rate").oninput = e => { S.spawnEvery = +e.target.value; $("#rateV").textContent = "1 item / " + S.spawnEvery.toFixed(1) + " s"; };
+$("#hour").oninput = e => { S.hour = +e.target.value; };
+$("#cloud").oninput = e => {
+  S.cloud = +e.target.value; drawSolar();
+  $("#cloudV").textContent = S.cloud > .85 ? "clear sky" : S.cloud > .5 ? "partly cloudy" : "heavy cloud";
+};
+$("#estop").onclick = () => { if(!S.estop){ S.estop = true; log("ALERT","EMERGENCY STOP pressed - conveyor and arms halted"); } };
+$("#reset").onclick = () => { if(S.estop){ S.estop = false; log("INFO","Manual override: system reset, resuming"); } };
+$("#emptyAll").onclick = () => {
+  BINS.forEach(b => { if(b.id !== "reject") Object.assign(S.bins[b.id], {litres:0, count:0, alerted:false}); });
+  S.stats.tray = 0; log("INFO","Collection crew emptied all bins and the manual tray");
+};
+document.addEventListener("keydown", e => { if(e.key === "Escape") $("#estop").click(); });
+
+drawSolar(); log("INFO","System online - solar array and battery connected"); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
